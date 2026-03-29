@@ -24,7 +24,7 @@ fun main(args: Array<String>) {
     // Route --help/-h through clikt
     if (args.first() in listOf("--help", "-h")) {
         GitLayers()
-            .subcommands(ConfigCommand().subcommands(ConfigValidateCommand()))
+            .subcommands(ConfigCommand().subcommands(ConfigValidateCommand(), ConfigApplyCommand()))
             .main(args)
         return
     }
@@ -32,7 +32,7 @@ fun main(args: Array<String>) {
     // Route "config" subcommand through clikt
     if (args.first() == "config") {
         val root = GitLayers()
-            .subcommands(ConfigCommand().subcommands(ConfigValidateCommand()))
+            .subcommands(ConfigCommand().subcommands(ConfigValidateCommand(), ConfigApplyCommand()))
         root.main(args)
         return
     }

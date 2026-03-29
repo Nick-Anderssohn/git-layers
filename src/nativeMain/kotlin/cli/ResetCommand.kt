@@ -31,9 +31,22 @@ class ResetCommand(
         val repoName = deriveRepoName(repoRoot)
         val backingRepoPath = ensureBackingRepo(repoName, layer)
 
-        // Check if backing repo has any files
+        // If backing repo is empty, try pulling from remote
         val patterns = layer.files.map { GitignorePattern(it) }
-        val backingFiles = resolveMatchedFiles(backingRepoPath, patterns)
+        var backingFiles = resolveMatchedFiles(backingRepoPath, patterns)
+        if (backingFiles.isEmpty()) {
+            val remoteUrl = getGitRemoteOriginUrl(backingRepoPath)
+            if (remoteUrl != null && remoteUrl.isNotBlank()) {
+                echo("Backing repository is empty, pulling from remote...")
+                val pullResult = runCommand("git", "pull", "origin", workingDir = backingRepoPath)
+                if (pullResult.exitCode != 0) {
+                    echo("Error: Could not pull from remote: ${pullResult.stderr.trim()}", err = true)
+                    throw ProgramResult(1)
+                }
+                backingFiles = resolveMatchedFiles(backingRepoPath, patterns)
+            }
+        }
+
         if (backingFiles.isEmpty()) {
             echo("Backing repository for layer '${layer.name}' is empty. Nothing to reset.")
             return

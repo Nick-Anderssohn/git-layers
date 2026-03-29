@@ -27,6 +27,15 @@ class SaveCommand(
         val repoName = deriveRepoName(repoRoot)
         val backingRepoPath = ensureBackingRepo(repoName, layer)
 
+        // Ensure remote origin is set
+        val currentUrl = getGitRemoteOriginUrl(backingRepoPath)
+        if (currentUrl == null || currentUrl.isBlank()) {
+            runCommand(
+                "git", "remote", "add", "origin", layer.backingRepository,
+                workingDir = backingRepoPath
+            )
+        }
+
         // Clean backing repo working tree (except .git)
         cleanLayerFilesInDir(backingRepoPath, layer)
 
