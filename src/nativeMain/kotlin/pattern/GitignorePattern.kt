@@ -69,12 +69,11 @@ class GitignorePattern(val raw: String) {
     }
 }
 
-fun resolveMatchedFiles(repoRoot: String, patterns: List<GitignorePattern>): List<String> {
-    val allFiles = listFilesRecursive(repoRoot)
-    return allFiles.filter { file ->
-        patterns.any { it.matches(file) }
-    }
-}
+fun resolveMatchedFiles(repoRoot: String, patterns: List<GitignorePattern>): List<String> =
+    listFilesRecursive(repoRoot)
+        .asSequence()
+        .filter { file -> patterns.any { it.matches(file) } }
+        .toList()
 
 data class OverlapResult(
     val layerA: String,
@@ -88,31 +87,32 @@ fun detectOverlaps(
     repoRoot: String,
     layers: List<config.LayerConfig>
 ): List<OverlapResult> {
-    val overlaps = mutableListOf<OverlapResult>()
-
     val layerFiles = layers.map { layer ->
         val patterns = layer.files.map { GitignorePattern(it) }
         layer to resolveMatchedFiles(repoRoot, patterns).toSet()
     }
 
-    for (i in layerFiles.indices) {
-        for (j in i + 1 until layerFiles.size) {
-            val (layerA, filesA) = layerFiles[i]
-            val (layerB, filesB) = layerFiles[j]
+    return layerFiles.indices
+        .asSequence()
+        .flatMap { i ->
+            (i + 1 until layerFiles.size)
+                .asSequence()
+                .map { j -> layerFiles[i] to layerFiles[j] }
+        }
+        .mapNotNull { (a, b) ->
+            val (layerA, filesA) = a
+            val (layerB, filesB) = b
             val common = filesA.intersect(filesB)
-            if (common.isNotEmpty()) {
-                overlaps.add(
+            common.takeIf { it.isNotEmpty() }
+                ?.let {
                     OverlapResult(
                         layerA = layerA.name,
                         layerB = layerB.name,
                         patternA = layerA.files.joinToString(", "),
                         patternB = layerB.files.joinToString(", "),
-                        overlappingFiles = common.toList().sorted()
+                        overlappingFiles = it.sorted()
                     )
-                )
-            }
+                }
         }
-    }
-
-    return overlaps
+        .toList()
 }

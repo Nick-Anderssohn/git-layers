@@ -46,44 +46,41 @@ fun loadConfig(path: String): Result<GitLayersConfig> {
 }
 
 fun validateConfig(config: GitLayersConfig, repoRoot: String): List<String> {
-    val errors = mutableListOf<String>()
-
     if (config.layers.isEmpty()) {
-        errors.add("Configuration has no layers defined")
-        return errors
+        return listOf("Configuration has no layers defined")
     }
 
-    for ((index, layer) in config.layers.withIndex()) {
-        if (layer.name.isBlank()) {
-            errors.add("Layer at index $index has an empty name")
+    val fieldErrors = config.layers
+        .asSequence()
+        .withIndex()
+        .flatMap { (index, layer) ->
+            listOfNotNull(
+                "Layer at index $index has an empty name"
+                    .takeIf { layer.name.isBlank() },
+                "Layer '${layer.name}' has an empty backingRepository"
+                    .takeIf { layer.backingRepository.isBlank() },
+                "Layer '${layer.name}' has no file patterns defined"
+                    .takeIf { layer.files.isEmpty() },
+            )
         }
-        if (layer.backingRepository.isBlank()) {
-            errors.add("Layer '${layer.name}' has an empty backingRepository")
-        }
-        if (layer.files.isEmpty()) {
-            errors.add("Layer '${layer.name}' has no file patterns defined")
-        }
-    }
 
-    // Check for duplicate names
-    val names = config.layers.map { it.name }
-    val duplicates = names.groupBy { it }.filter { it.value.size > 1 }.keys
-    for (dup in duplicates) {
-        errors.add("Duplicate layer name: '$dup'")
-    }
+    val duplicateErrors = config.layers
+        .map { it.name }
+        .groupBy { it }
+        .filter { it.value.size > 1 }
+        .keys
+        .map { "Duplicate layer name: '$it'" }
 
-    // Check that patterns are in .gitignore
-    val gitignorePath = "$repoRoot/.gitignore"
-    val gitignorePatterns = readGitignorePatterns(gitignorePath)
-    for (layer in config.layers) {
-        for (pattern in layer.files) {
-            if (!isPatternInGitignore(pattern, gitignorePatterns)) {
-                errors.add("Layer '${layer.name}': pattern '$pattern' is not listed in .gitignore")
-            }
+    val gitignorePatterns = readGitignorePatterns("$repoRoot/.gitignore")
+    val gitignoreErrors = config.layers
+        .asSequence()
+        .flatMap { layer ->
+            layer.files
+                .filterNot { isPatternInGitignore(it, gitignorePatterns) }
+                .map { "Layer '${layer.name}': pattern '$it' is not listed in .gitignore" }
         }
-    }
 
-    return errors
+    return (fieldErrors + duplicateErrors + gitignoreErrors).toList()
 }
 
 private fun readGitignorePatterns(path: String): Set<String> {

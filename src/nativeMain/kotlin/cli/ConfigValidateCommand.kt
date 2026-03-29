@@ -35,24 +35,21 @@ class ConfigValidateCommand : CliktCommand(name = "validate") {
         }
 
         val config = configResult.getOrThrow()
-        val allErrors = validateConfig(config, repoRoot).toMutableList()
 
-        val overlaps = pattern.detectOverlaps(repoRoot, config.layers)
-        for (overlap in overlaps) {
-            allErrors.add(
+        val overlapErrors = pattern.detectOverlaps(repoRoot, config.layers)
+            .map { overlap ->
                 "Overlapping files between layers '${overlap.layerA}' and '${overlap.layerB}': " +
                     "patterns [${overlap.patternA}] and [${overlap.patternB}] both match: " +
                     overlap.overlappingFiles.take(5).joinToString(", ")
-            )
-        }
+            }
+
+        val allErrors = validateConfig(config, repoRoot) + overlapErrors
 
         if (allErrors.isEmpty()) {
             echo("Configuration is valid ($configPath)")
         } else {
             echo("Configuration errors found in $configPath:", err = true)
-            for (error in allErrors) {
-                echo("  - $error", err = true)
-            }
+            allErrors.forEach { echo("  - $it", err = true) }
             throw ProgramResult(1)
         }
     }

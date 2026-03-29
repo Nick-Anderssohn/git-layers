@@ -8,6 +8,7 @@ import com.github.ajalt.clikt.core.Context
 import com.github.ajalt.clikt.core.main
 import com.github.ajalt.clikt.core.subcommands
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlin.system.exitProcess
 
 class GitLayers : CliktCommand(name = "git-layers") {
     override fun help(context: Context) = "Manage gitignored files as separate git repositories (layers)"
@@ -40,7 +41,7 @@ fun main(args: Array<String>) {
     if (args.size < 2) {
         printErr("Usage: git-layers <layer-name> <save|reset|git> [args...]")
         printErr("       git-layers config validate")
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     val layerName = args[0]
@@ -52,36 +53,36 @@ fun main(args: Array<String>) {
     val repoRoot = findGitRoot(cwd)
     if (repoRoot == null) {
         printErr("Error: Not in a git repository")
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     val configPath = findConfigFile(cwd) ?: findConfigFileFromGitRoot(cwd)
     if (configPath == null) {
         printErr("Error: No .git-layers.json found")
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     val configResult = loadConfig(configPath)
     if (configResult.isFailure) {
         printErr("Error: ${configResult.exceptionOrNull()?.message}")
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     val config = configResult.getOrThrow()
     val layer = config.layers.find { it.name == layerName }
     if (layer == null) {
         printErr("Error: Unknown layer '$layerName'. Available layers: ${config.layers.map { it.name }.joinToString(", ")}")
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     // Validate no overlaps
     val overlaps = detectOverlaps(repoRoot, config.layers)
     if (overlaps.isNotEmpty()) {
         printErr("Error: Overlapping file patterns detected:")
-        for (overlap in overlaps) {
-            printErr("  Layers '${overlap.layerA}' and '${overlap.layerB}' both match: ${overlap.overlappingFiles.take(3).joinToString(", ")}")
+        overlaps.forEach {
+            printErr("  Layers '${it.layerA}' and '${it.layerB}' both match: ${it.overlappingFiles.take(3).joinToString(", ")}")
         }
-        kotlin.system.exitProcess(1)
+        exitProcess(1)
     }
 
     when (command) {
@@ -90,7 +91,7 @@ fun main(args: Array<String>) {
         "git" -> {
             if (remainingArgs.isEmpty()) {
                 printErr("Usage: git-layers <layer-name> git <git-command> [args...]")
-                kotlin.system.exitProcess(1)
+                exitProcess(1)
             }
             val gitCommand = remainingArgs[0]
             val gitArgs = remainingArgs.drop(1).toTypedArray()
@@ -98,7 +99,7 @@ fun main(args: Array<String>) {
         }
         else -> {
             printErr("Error: Unknown command '$command'. Available commands: save, reset, git")
-            kotlin.system.exitProcess(1)
+            exitProcess(1)
         }
     }
 }
@@ -129,7 +130,7 @@ private fun gitProxy(
         copyFromBackingRepo(repoRoot, backingRepoPath, layer)
     }
 
-    kotlin.system.exitProcess(exitCode)
+    exitProcess(exitCode)
 }
 
 @OptIn(ExperimentalForeignApi::class)
