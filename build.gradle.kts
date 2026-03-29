@@ -34,5 +34,10 @@ kotlin {
                 implementation("com.github.ajalt.clikt:clikt:5.1.0")
             }
         }
+        val nativeTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+            }
+        }
     }
 }

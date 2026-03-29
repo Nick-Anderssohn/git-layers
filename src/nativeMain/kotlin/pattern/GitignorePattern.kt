@@ -54,8 +54,8 @@ class GitignorePattern(val raw: String) {
                     }
                 }
             }
-            // A simple name like ".planning" should match the directory and everything under it
-            if (!p.contains('/') && !p.contains('*') && !p.contains('?')) {
+            // Patterns without wildcards should match the directory and everything under it
+            if (!p.contains('*') && !p.contains('?')) {
                 append("(/.*)?")
             }
             append("$")

@@ -4,3 +4,4 @@
 .gradle
 build
 openspec
+.git-layers.json
